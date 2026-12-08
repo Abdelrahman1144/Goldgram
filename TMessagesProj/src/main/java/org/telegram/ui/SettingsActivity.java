@@ -817,6 +817,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         {
             items.add(UItem.asShadow(null));
+            items.add(UItem.asHeader("Telegram Gold"));
+            items.add(SettingCell.Factory.of(96, 0xFFEFA612, 0xFFE77512, R.drawable.settings_premium, "Gold Settings", "General, dialogs, messages, privacy and more"));
+        }
+
+        {
+            items.add(UItem.asShadow(null));
             items.add(UItem.asHeader("Fork"));
             items.add(SettingCell.Factory.of(98, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_fork, getString(R.string.ForkSettingsTitle)));
             items.add(SettingCell.Factory.of(99, IconBackgroundColors.BLUE_DEEP.top, IconBackgroundColors.BLUE_DEEP.bottom, R.drawable.settings_check_update, getString(R.string.ForkCheckUpdate)));
@@ -972,6 +978,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 GiftRecipientSheet.open(BirthdayController.getInstance(UserConfig.selectedAccount).getState());
                 break;
 
+            case 96:
+                presentFragment(new GoldSettingsActivity());
+                break;
             case 98:
                 presentFragment(new ForkSettingsActivity());
                 break;
