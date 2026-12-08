@@ -45,7 +45,7 @@ android {
     compileSdk 36
     buildToolsVersion '36.0.0'
 
-    defaultConfig.applicationId = "org.forkclient.messenger"
+    defaultConfig.applicationId = "com.abdelrahman.goldgram"
 
 
     lint {
@@ -72,10 +72,10 @@ android {
 
     def fdroid = Utils['isFdroid']()
     def unsignedCiRelease = providers.gradleProperty('unsignedCiRelease').orNull == 'true'
-    def appSuffix = fdroid ? "" : ".beta"
+    def appSuffix = ""
     def flavorsConfig = fdroid ? "release" : "debug"
     if (fdroid) {
-        defaultConfig.applicationId = "org.forkgram.messenger"
+        defaultConfig.applicationId = "com.abdelrahman.goldgram"
     }
 
 
