@@ -71,6 +71,10 @@ public class GoldSettingsActivity extends BaseFragment {
     // navigation rows
     private static final int ID_NAV_FORK_SETTINGS = 2000;
     private static final int ID_NAV_HIDDEN_ACCOUNTS = 2001;
+    // Gold-only options (no fork equivalent)
+    private static final int ID_GOLD_HIDE_SPONSORED = 3000;
+
+    public static final String PREF_HIDE_SPONSORED = "goldHideSponsored";
 
     private int page;
 
@@ -91,6 +95,16 @@ public class GoldSettingsActivity extends BaseFragment {
 
     private static boolean pref(String key, boolean byDefault) {
         return prefs().getBoolean(key, byDefault);
+    }
+
+    /**
+     * Ads switch, read by ChatActivity.addSponsoredMessages: when it is on the
+     * client never asks for sponsored messages, so nothing is drawn. This is a
+     * local filter, unlike the official "disable ads" request that changes the
+     * account on the server.
+     */
+    public static boolean hideSponsored() {
+        return pref(PREF_HIDE_SPONSORED, false);
     }
 
     private static void setCellChecked(View view, boolean value) {
@@ -170,6 +184,8 @@ public class GoldSettingsActivity extends BaseFragment {
         OPTS.put(ForkSettingsActivity.ID_DISABLE_RECENT_FILES_ATTACHMENT, new Opt("disableRecentFilesAttachment", false));
         OPTS.put(ForkSettingsActivity.ID_DISABLE_AUTOPLAY_NEXT_VOICE, new Opt("disableAutoplayNextVoice", false));
         OPTS.put(ForkSettingsActivity.ID_DISABLE_PLAY_VISIBLE_VIDEO_ON_VOLUME, new Opt("disablePlayVisibleVideoOnVolume", false));
+        // Ads (Gold-only)
+        OPTS.put(ID_GOLD_HIDE_SPONSORED, new Opt(PREF_HIDE_SPONSORED, false));
     }
 
     @Override
@@ -354,7 +370,8 @@ public class GoldSettingsActivity extends BaseFragment {
 
             case PAGE_ADS:
                 items.add(UItem.asHeader("Ads"));
-                items.add(UItem.asShadow("Hiding sponsored messages locally is not written yet. This page will hold that switch."));
+                add(items, ID_GOLD_HIDE_SPONSORED, "Hide sponsored messages", "The app stops asking for sponsored posts, so none are drawn in channels");
+                items.add(UItem.asShadow("This only hides them on this device. It does not change your account on Telegram's side."));
                 break;
         }
     }
