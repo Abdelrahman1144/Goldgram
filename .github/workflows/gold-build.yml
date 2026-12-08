@@ -1,15 +1,19 @@
 name: Gold build
 
-# Builds the Gold client APK on GitHub's runners, because this box cannot hold
-# the Android SDK/NDK plus the 29 native submodules.
+# Builds the Gold client APK on GitHub's runners, because the dev box cannot
+# hold the Android SDK/NDK plus the 29 native submodules.
 #
-# Needs two repository secrets before it can produce an APK:
+# The steps mirror the fork's own proven workflow (.github/workflows/tandroid.yml),
+# so the toolchain matches what upstream actually builds with.
+#
+# Optional repository secrets:
 #   GOLD_APP_ID    - api_id from my.telegram.org
 #   GOLD_APP_HASH  - api_hash from my.telegram.org
-# The job stops with a clear error when they are missing, instead of building
-# an app that cannot log in.
+# Without them the build still compiles and installs, but cannot log in.
 #
-# Untested: written before the first CI run. Expect to iterate on it once.
+# Signing: with no RELEASE_KEYSTORE_FILE set, the release build signs with
+# TMessagesProj/config/test.keystore. That is fine for sideloading. A stable
+# private keystore is needed before the first release anyone updates over.
 
 on:
   workflow_dispatch:
@@ -33,45 +37,48 @@ jobs:
           tool-cache: false
           android: false
 
-      - name: Set up Java 17
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up NDK r27c
+        uses: nttld/setup-ndk@v1.4.2
+        with:
+          ndk-version: r27c
+          link-to-sdk: true
 
-      - name: Install NDK, CMake and native toolchain
+      - name: Install native build tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake golang gperf meson nasm ninja-build pkg-config yasm
-          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
-          rustup default stable
-          rustup target add aarch64-linux-android armv7-linux-androideabi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018' 'platforms;android-36' 'build-tools;36.0.0'
+          sudo apt update
+          sudo apt -y install ninja-build meson nasm gperf pkg-config unzip
+          for crate in TMessagesProj/jni/{rust-bundle,wallet-engine,twidget/rust,twidget/client}; do
+            (cd "$crate" && rustup show active-toolchain && rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android)
+          done
 
-      - name: Inject API credentials
+      - name: Write build properties
         env:
           APP_ID: ${{ secrets.GOLD_APP_ID }}
           APP_HASH: ${{ secrets.GOLD_APP_HASH }}
         run: |
+          {
+            printf '\norg.gradle.workers.max=1\n'
+            printf 'CHECK_UPDATES=0\n'
+            printf 'APP_ID=%s\nAPP_HASH=%s\n' "${APP_ID:-0}" "${APP_HASH:-0}"
+          } >> gradle.properties
           if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
-            echo "::warning::GOLD_APP_ID / GOLD_APP_HASH secrets are not set. Building with the placeholder APP_ID=0, which compiles but cannot log in."
+            echo "::warning::GOLD_APP_ID / GOLD_APP_HASH are not set: this build compiles and installs but cannot log in."
             echo "SUFFIX=-no-api-credentials" >> "$GITHUB_ENV"
-          else
-            printf '\nAPP_ID = %s\nAPP_HASH = %s\n' "$APP_ID" "$APP_HASH" >> gradle.properties
-            echo "SUFFIX=" >> "$GITHUB_ENV"
           fi
 
-      - name: Build arm64 release APK
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
-        run: ./gradlew --no-daemon assembleAfatRelease
+      - name: Assemble arm64 release APK
+        run: ./gradlew :TMessagesProj_App:assembleAfatRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: gold-apk${{ env.SUFFIX }}
-          path: TMessagesProj/build/outputs/apk/**/*.apk
+          path: TMessagesProj_App/build/outputs/apk/afat/release/*.apk
           if-no-files-found: error
