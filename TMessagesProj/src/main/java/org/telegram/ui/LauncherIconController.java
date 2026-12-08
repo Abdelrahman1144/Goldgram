@@ -36,7 +36,7 @@ public class LauncherIconController {
     public enum LauncherIcon {
         // Gold keeps a single launcher icon. The fork's other variants, including
         // Telegram's own original mark, are gone on purpose.
-        DEFAULT("DefaultIcon", R.drawable.icon_01_background_sa, R.mipmap.icon_01_foreground_sa, R.string.AppIconDefault);
+        DEFAULT("DefaultIcon", R.drawable.gold_icon_background, R.mipmap.gold_icon_foreground, R.string.AppIconDefault);
 
         public final String key;
         public final int background;
