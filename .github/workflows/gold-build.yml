@@ -56,10 +56,12 @@ jobs:
           APP_HASH: ${{ secrets.GOLD_APP_HASH }}
         run: |
           if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
-            echo "::error::Add GOLD_APP_ID and GOLD_APP_HASH repository secrets before building."
-            exit 1
+            echo "::warning::GOLD_APP_ID / GOLD_APP_HASH secrets are not set. Building with the placeholder APP_ID=0, which compiles but cannot log in."
+            echo "SUFFIX=-no-api-credentials" >> "$GITHUB_ENV"
+          else
+            printf '\nAPP_ID = %s\nAPP_HASH = %s\n' "$APP_ID" "$APP_HASH" >> gradle.properties
+            echo "SUFFIX=" >> "$GITHUB_ENV"
           fi
-          printf '\nAPP_ID = %s\nAPP_HASH = %s\n' "$APP_ID" "$APP_HASH" >> gradle.properties
 
       - name: Build arm64 release APK
         env:
@@ -70,6 +72,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: gold-apk
+          name: gold-apk${{ env.SUFFIX }}
           path: TMessagesProj/build/outputs/apk/**/*.apk
           if-no-files-found: error
