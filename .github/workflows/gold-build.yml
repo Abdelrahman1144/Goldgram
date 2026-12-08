@@ -20,10 +20,18 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: gold-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    # A cold build compiles every native dependency, which is slow.
+    timeout-minutes: 330
     steps:
       - name: Check out with native submodules
         uses: actions/checkout@v4
@@ -43,6 +51,9 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Set up NDK r27c
         uses: nttld/setup-ndk@v1.4.2
         with:
@@ -57,6 +68,15 @@ jobs:
           for crate in TMessagesProj/jni/{rust-bundle,wallet-engine,twidget/rust,twidget/client}; do
             (cd "$crate" && rustup show active-toolchain && rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android)
           done
+
+      - name: Check the Gold sources are present
+        run: |
+          for f in TMessagesProj/src/main/java/org/telegram/ui/GoldSettingsActivity.java \
+                   TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java; do
+            test -s "$f" || { echo "::error::missing $f"; exit 1; }
+          done
+          grep -q 'GoldSettingsActivity' TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java \
+            || { echo "::error::SettingsActivity has no Gold entry"; exit 1; }
 
       - name: Write build properties
         env:
@@ -74,7 +94,14 @@ jobs:
           fi
 
       - name: Assemble arm64 release APK
-        run: ./gradlew :TMessagesProj_App:assembleAfatRelease
+        run: ./gradlew :TMessagesProj_App:assembleAfatRelease --stacktrace
+
+      - name: Report the APK
+        run: |
+          apk=$(ls TMessagesProj_App/build/outputs/apk/afat/release/*.apk | head -1)
+          test -n "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" | sed -n '/^package: /p'
+          ls -lh "$apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -82,3 +109,4 @@ jobs:
           name: gold-apk${{ env.SUFFIX }}
           path: TMessagesProj_App/build/outputs/apk/afat/release/*.apk
           if-no-files-found: error
+          retention-days: 14
